@@ -176,6 +176,311 @@ static void print_file_attributes(const char *name)
     terminal_write("]");
 }
 
+/* ---------------------------------------------------------
+ * NPT-DOS Interactive HELP Browser
+ * --------------------------------------------------------- */
+
+static void command_help(char *arguments);
+
+static const char *help_commands[] = {
+    "HELP",
+    "VER",
+    "CLS",
+    "ECHO",
+    "INFO",
+    "SYSINFO",
+    "MEM",
+    "UPTIME",
+    "DATE",
+    "TIME",
+    "VERBOSE",
+    "HISTORY",
+    "REBOOT",
+    "PROMPT",
+    "PAUSE",
+    "DIR",
+    "TREE",
+    "TOUCH",
+    "WRITE",
+    "TYPE",
+    "DEL",
+    "COPY",
+    "REN",
+    "RENAME",
+    "SIZE",
+    "APPEND",
+    "HEAD",
+    "FIND",
+    "CLEAR",
+    "REPLACE",
+    "ATTRIB",
+    "DISKINFO",
+    "DISKID",
+    "FREE",
+    "FSINFO",
+    "DISKS",
+    "FSSELECT",
+    "FORMAT"
+};
+
+#define HELP_COMMAND_COUNT \
+    (sizeof(help_commands) / sizeof(help_commands[0]))
+
+#define HELP_LIST_FIRST_ROW 4
+#define HELP_LIST_LAST_ROW  20
+#define HELP_VISIBLE_ITEMS \
+    (HELP_LIST_LAST_ROW - HELP_LIST_FIRST_ROW + 1)
+
+#define HELP_COLOR_NORMAL   0x07
+#define HELP_COLOR_TITLE    0x1F
+#define HELP_COLOR_SELECTED 0x70
+#define HELP_COLOR_HEADER   0x0F
+#define HELP_COLOR_FOOTER   0x08
+
+static void help_draw_browser(
+    size_t selected,
+    size_t first_visible
+)
+{
+    terminal_clear();
+
+    terminal_fill_row(0, ' ', HELP_COLOR_TITLE);
+    terminal_write_at(
+        2, 0,
+        "NPT-DOS COMMAND REFERENCE",
+        HELP_COLOR_TITLE
+    );
+
+    terminal_write_at(
+        2, 1,
+        "Browse available commands and view their descriptions.",
+        HELP_COLOR_NORMAL
+    );
+
+    terminal_fill_row(2, '-', HELP_COLOR_HEADER);
+
+    terminal_write_at(
+        3, 3,
+        "COMMAND",
+        HELP_COLOR_HEADER
+    );
+
+    terminal_write_at(
+        22, 3,
+        "DESCRIPTION",
+        HELP_COLOR_HEADER
+    );
+
+    for (size_t i = 0; i < HELP_VISIBLE_ITEMS; i++) {
+        size_t command_index = first_visible + i;
+        size_t row = HELP_LIST_FIRST_ROW + i;
+
+        terminal_fill_row(row, ' ', HELP_COLOR_NORMAL);
+
+        if (command_index >= HELP_COMMAND_COUNT) {
+            continue;
+        }
+
+        uint8_t color =
+            command_index == selected
+                ? HELP_COLOR_SELECTED
+                : HELP_COLOR_NORMAL;
+
+        terminal_fill_row(row, ' ', color);
+
+        terminal_write_at(
+            3,
+            row,
+            help_commands[command_index],
+            color
+        );
+
+        /*
+         * The browser uses the existing command_help()
+         * implementation for detailed information.
+         */
+        if (command_index == selected) {
+            terminal_write_at(
+                22,
+                row,
+                "< SELECTED",
+                color
+            );
+        }
+    }
+
+    terminal_fill_row(21, '-', HELP_COLOR_HEADER);
+
+    char status[64];
+    size_t position = 0;
+
+    const char prefix[] = "Command ";
+    for (size_t i = 0; prefix[i] && position < sizeof(status) - 1; i++) {
+        status[position++] = prefix[i];
+    }
+
+    size_t number = selected + 1;
+    char digits[16];
+    size_t digit_count = 0;
+
+    do {
+        digits[digit_count++] = (char)('0' + (number % 10));
+        number /= 10;
+    } while (number && digit_count < sizeof(digits));
+
+    while (digit_count && position < sizeof(status) - 1) {
+        status[position++] = digits[--digit_count];
+    }
+
+    const char middle[] = " of ";
+    for (size_t i = 0; middle[i] && position < sizeof(status) - 1; i++) {
+        status[position++] = middle[i];
+    }
+
+    number = HELP_COMMAND_COUNT;
+    digit_count = 0;
+
+    do {
+        digits[digit_count++] = (char)('0' + (number % 10));
+        number /= 10;
+    } while (number && digit_count < sizeof(digits));
+
+    while (digit_count && position < sizeof(status) - 1) {
+        status[position++] = digits[--digit_count];
+    }
+
+    status[position] = '\0';
+
+    terminal_write_at(
+        2, 22,
+        status,
+        HELP_COLOR_NORMAL
+    );
+
+    terminal_fill_row(24, ' ', HELP_COLOR_FOOTER);
+
+    terminal_write_at(
+        2, 24,
+        "UP/DOWN: Navigate   ENTER: Details   ESC: Exit",
+        HELP_COLOR_FOOTER
+    );
+}
+
+static void help_show_details(size_t selected)
+{
+    char topic[32];
+    size_t i = 0;
+
+    while (help_commands[selected][i] &&
+           i < sizeof(topic) - 1) {
+        topic[i] = help_commands[selected][i];
+        i++;
+    }
+
+    topic[i] = '\0';
+
+    terminal_clear();
+
+    terminal_fill_row(0, ' ', HELP_COLOR_TITLE);
+
+    terminal_write_at(
+        2, 0,
+        "NPT-DOS COMMAND HELP",
+        HELP_COLOR_TITLE
+    );
+
+    terminal_writeline("");
+    terminal_writeline("----------------------------------------");
+
+    /*
+     * Display the original help text for this command.
+     */
+    command_help(topic);
+
+    terminal_writeline("");
+    terminal_writeline("----------------------------------------");
+    terminal_writeline("Press ESC to return to the command list.");
+
+    for (;;) {
+        int key = keyboard_getkey();
+
+        if (key == KEY_ESCAPE) {
+            return;
+        }
+    }
+}
+
+static void help_browser(void)
+{
+    size_t selected = 0;
+    size_t first_visible = 0;
+
+    terminal_save_screen();
+
+    for (;;) {
+        help_draw_browser(selected, first_visible);
+
+        int key = keyboard_getkey();
+
+        switch (key) {
+            case KEY_UP:
+                if (selected > 0) {
+                    selected--;
+                }
+                break;
+
+            case KEY_DOWN:
+                if (selected + 1 < HELP_COMMAND_COUNT) {
+                    selected++;
+                }
+                break;
+
+            case KEY_HOME:
+                selected = 0;
+                break;
+
+            case KEY_END:
+                selected = HELP_COMMAND_COUNT - 1;
+                break;
+
+            case KEY_PAGE_UP:
+                if (selected >= HELP_VISIBLE_ITEMS) {
+                    selected -= HELP_VISIBLE_ITEMS;
+                } else {
+                    selected = 0;
+                }
+                break;
+
+            case KEY_PAGE_DOWN:
+                if (selected + HELP_VISIBLE_ITEMS < HELP_COMMAND_COUNT) {
+                    selected += HELP_VISIBLE_ITEMS;
+                } else {
+                    selected = HELP_COMMAND_COUNT - 1;
+                }
+                break;
+
+            case KEY_ENTER:
+                help_show_details(selected);
+                break;
+
+            case KEY_ESCAPE:
+                terminal_restore_screen();
+                return;
+
+            default:
+                break;
+        }
+
+        if (selected < first_visible) {
+            first_visible = selected;
+        }
+
+        if (selected >= first_visible + HELP_VISIBLE_ITEMS) {
+            first_visible =
+                selected - HELP_VISIBLE_ITEMS + 1;
+        }
+    }
+}
 
 static void command_help(char *arguments)
 {
