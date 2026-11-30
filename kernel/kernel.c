@@ -488,52 +488,8 @@ static void command_help(char *arguments)
 
     arguments = skip_spaces(arguments);
 
-    if (*topic == '\0') {
-        terminal_writeline("   NPT-DOS 1.01 Commands  ");
-        terminal_writeline("--------------------------");
-        terminal_writeline("HELP [command]          List commands or show command help");
-        terminal_writeline("VER                     Display version");
-        terminal_writeline("CLS                     Clear screen");
-        terminal_writeline("ECHO <text>             Display text");
-        terminal_writeline("INFO                    Basic system information");
-        terminal_writeline("SYSINFO                 Detailed system information");
-        terminal_writeline("MEM                     Memory information");
-        terminal_writeline("UPTIME                  Time since boot");
-        terminal_writeline("DATE                    Display current date");
-        terminal_writeline("TIME                    Display current time");
-        terminal_writeline("VERBOSE [ON|OFF]        Toggle verbose mode");
-        terminal_writeline("HISTORY                 Show recent commands");
-        terminal_writeline("REBOOT                  Restart the machine");
-        terminal_writeline("PROMPT [text]           View or change the prompt");
-        terminal_writeline("PAUSE                   Wait for a key");
-        terminal_writeline("DIR [/A]                List files");
-        terminal_writeline("TREE [/A]               Display file tree");
-        terminal_writeline("TOUCH <name>            Create an empty file");
-        terminal_writeline("WRITE <name> <text>     Write file contents");
-        terminal_writeline("TYPE <name>             Display file contents");
-        terminal_writeline("DEL <name>              Delete a file");
-        terminal_writeline("COPY <src> <dest>       Copy a file");
-        terminal_writeline("REN <old> <new>         Rename a file");
-        terminal_writeline("RENAME <old> <new>      Rename a file");
-        terminal_writeline("SIZE <name>             Display file size");
-        terminal_writeline("APPEND <name> <text>    Append text");
-        terminal_writeline("HEAD <name>             Display first 80 characters");
-        terminal_writeline("FIND <name> <text>      Search file contents");
-        terminal_writeline("CLEAR <name>            Empty a file");
-        terminal_writeline("REPLACE <name> <text>   Replace file contents");
-        terminal_writeline("ATTRIB <name> [+/-RHS]  View or change attributes");
-        terminal_writeline("DISKINFO                Disk/filesystem details");
-        terminal_writeline("DISKID                  Display ATA model and capacity");
-        terminal_writeline("FREE                    Available storage");
-        terminal_writeline("FSINFO                  Filesystem information");
-        terminal_writeline("FORMAT CONFIRM          Format the NPTFS disk");
-        terminal_writeline("DISKS                   List detected storage devices");
-        terminal_writeline("FSSELECT <id>           Mount an existing NPTFS filesystem");
-        terminal_writeline("FORMAT <id> CONFIRM     Format the specified storage device");
-        terminal_writeline("EXIT                    Display exit information");
-        terminal_writeline("");
-        terminal_writeline("Use HELP <command> for details.");
-        terminal_writeline("WARNING: FORMAT CONFIRM erases NPTFS data.");
+    if (topic == NULL || *topic == '\0') {
+        help_browser();
         return;
     }
 
