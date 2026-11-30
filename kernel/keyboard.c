@@ -1,3 +1,4 @@
+
 #include <stdint.h>
 #include "keyboard.h"
 #include "timer.h"
@@ -11,11 +12,13 @@ static int caps_lock;
 static inline uint8_t inb(uint16_t port)
 {
     uint8_t value;
+
     __asm__ volatile (
         "inb %1, %0"
         : "=a"(value)
         : "Nd"(port)
     );
+
     return value;
 }
 
@@ -88,11 +91,6 @@ void keyboard_initialize(void)
     shift_pressed = 0;
     caps_lock = 0;
 
-    /*
-     * Enable the first PS/2 keyboard port.
-     * A short bounded wait avoids hanging forever if the
-     * controller is not present or is not responding.
-     */
     for (unsigned int i = 0; i < 100000; i++) {
         if (!(inb(KEYBOARD_STATUS_PORT) & 0x02)) {
             break;
@@ -102,8 +100,10 @@ void keyboard_initialize(void)
     outb(0x64, 0xAE);
 }
 
-char keyboard_getchar(void)
+int keyboard_getkey(void)
 {
+    int extended = 0;
+
     for (;;) {
         timer_poll();
 
@@ -113,31 +113,62 @@ char keyboard_getchar(void)
 
         uint8_t scancode = inb(KEYBOARD_DATA_PORT);
 
-        /* Ignore extended-key sequences in this build. */
-        if (scancode == 0xE0 || scancode == 0xE1) {
+        if (scancode == 0xE0) {
+            extended = 1;
             continue;
         }
 
-        /* Key release: high bit set. */
+        if (scancode == 0xE1) {
+            extended = 0;
+            continue;
+        }
+
         if (scancode & 0x80) {
             uint8_t released = scancode & 0x7F;
 
-            if (released == 0x2A || released == 0x36) {
+            if (!extended &&
+                (released == 0x2A || released == 0x36)) {
                 shift_pressed = 0;
             }
 
+            extended = 0;
             continue;
         }
 
-        /* Left or right Shift pressed. */
-        if (scancode == 0x2A || scancode == 0x36) {
+        if (!extended &&
+            (scancode == 0x2A || scancode == 0x36)) {
             shift_pressed = 1;
             continue;
         }
 
-        if (scancode == 0x3A) {
+        if (!extended && scancode == 0x3A) {
             caps_lock = !caps_lock;
             continue;
+        }
+
+        if (extended) {
+            extended = 0;
+
+            switch (scancode) {
+                case 0x48: return KEY_UP;
+                case 0x50: return KEY_DOWN;
+                case 0x4B: return KEY_LEFT;
+                case 0x4D: return KEY_RIGHT;
+                case 0x47: return KEY_HOME;
+                case 0x4F: return KEY_END;
+                case 0x49: return KEY_PAGE_UP;
+                case 0x51: return KEY_PAGE_DOWN;
+                case 0x1C: return KEY_ENTER;
+                default: continue;
+            }
+        }
+
+        if (scancode == 0x01) {
+            return KEY_ESCAPE;
+        }
+
+        if (scancode == 0x1C) {
+            return KEY_ENTER;
         }
 
         char c = keymap[scancode & 0x7F];
@@ -154,6 +185,17 @@ char keyboard_getchar(void)
             c = shifted_character(c);
         }
 
-        return c;
+        return (unsigned char)c;
+    }
+}
+
+char keyboard_getchar(void)
+{
+    for (;;) {
+        int key = keyboard_getkey();
+
+        if (key >= 0 && key <= 255) {
+            return (char)key;
+        }
     }
 }
