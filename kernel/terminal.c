@@ -29,9 +29,6 @@ static void terminal_update_cursor(void)
     terminal_outb(0x3D5, (unsigned char)((position >> 8) & 0xFF));
 }
 
-static size_t terminal_row;
-static size_t terminal_column;
-
 static uint16_t make_vga_entry(char character)
 {
     return ((uint16_t)TERMINAL_COLOR << 8) |
@@ -155,4 +152,78 @@ void terminal_backspace(void)
 
     terminal_put_entry_at(' ', terminal_column, terminal_row);
     terminal_update_cursor();
+}
+
+/* ---------------------------------------------------------
+ * Screen save and restore
+ * --------------------------------------------------------- */
+
+static uint16_t saved_screen[VGA_WIDTH * VGA_HEIGHT];
+static size_t saved_terminal_row;
+static size_t saved_terminal_column;
+
+void terminal_save_screen(void)
+{
+    for (size_t i = 0; i < VGA_WIDTH * VGA_HEIGHT; i++) {
+        saved_screen[i] = VGA_MEMORY[i];
+    }
+
+    saved_terminal_row = terminal_row;
+    saved_terminal_column = terminal_column;
+}
+
+void terminal_restore_screen(void)
+{
+    for (size_t i = 0; i < VGA_WIDTH * VGA_HEIGHT; i++) {
+        VGA_MEMORY[i] = saved_screen[i];
+    }
+
+    terminal_row = saved_terminal_row;
+    terminal_column = saved_terminal_column;
+
+    terminal_update_cursor();
+}
+
+/* ---------------------------------------------------------
+ * Positioned text drawing
+ * --------------------------------------------------------- */
+
+void terminal_write_at(
+    size_t column,
+    size_t row,
+    const char *text,
+    uint8_t color
+)
+{
+    if (text == NULL || row >= VGA_HEIGHT) {
+        return;
+    }
+
+    while (*text && column < VGA_WIDTH) {
+        VGA_MEMORY[row * VGA_WIDTH + column] =
+            (uint16_t)(unsigned char)*text |
+            ((uint16_t)color << 8);
+
+        column++;
+        text++;
+    }
+}
+
+void terminal_fill_row(
+    size_t row,
+    char character,
+    uint8_t color
+)
+{
+    if (row >= VGA_HEIGHT) {
+        return;
+    }
+
+    uint16_t entry =
+        (uint16_t)(unsigned char)character |
+        ((uint16_t)color << 8);
+
+    for (size_t column = 0; column < VGA_WIDTH; column++) {
+        VGA_MEMORY[row * VGA_WIDTH + column] = entry;
+    }
 }
