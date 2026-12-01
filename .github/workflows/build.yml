@@ -36,13 +36,13 @@ jobs:
 
       - name: Verify ISO
         run: |
-          if [ ! -f build/npt-dos-build-014.iso ]; then
+          if [ ! -f build/npt-dos-1.02.iso ]; then
             echo "ERROR: NPT-DOS ISO was not generated."
             exit 1
           fi
 
           echo "ISO successfully generated:"
-          ls -lh build/npt-dos-build-014.iso
+          ls -lh build/npt-dos-1.02.iso
 
       - name: Publish GitHub Release
         if: >-
@@ -56,5 +56,5 @@ jobs:
           name: NPT-DOS ${{ github.ref_name }}
           generate_release_notes: true
           files: |
-            build/npt-dos-build-014.iso
+            build/npt-dos-1.02.iso
           fail_on_unmatched_files: true
