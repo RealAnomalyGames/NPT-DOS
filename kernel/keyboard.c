@@ -194,6 +194,14 @@ char keyboard_getchar(void)
     for (;;) {
         int key = keyboard_getkey();
 
+        if (key == KEY_ENTER) {
+            return '\n';
+        }
+
+        if (key == KEY_ESCAPE) {
+            return 27;
+        }
+
         if (key >= 0 && key <= 255) {
             return (char)key;
         }
